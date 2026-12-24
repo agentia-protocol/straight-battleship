@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset='utf-8'>
+<title>Straight Battleship</title>
+<style>
+body{background:#000;margin:0;height:100vh;display:flex;align-items:center;justify-content:center;}
+canvas{width:min(96vw,960px);height:auto;image-rendering:pixelated;border:2px solid #888;}
+</style>
+</head>
+<body>
+<canvas id='screen' width='320' height='240'></canvas>
+<script>
+// Straight Battleship. Part 1: the two grids.
+var cv = document.getElementById('screen');
+var g = cv.getContext('2d');
+var N = 10;         // grid size
+var CELL = 12;      // pixels per cell
+var PAD = 14;       // room for labels
+var LEFT_X = 12;    // top-left of player grid
+var RIGHT_X = 160;  // top-left of enemy grid
+var TOP_Y = 30;
+var COL_WATER = 1;  // blue
+var COL_GRID = 3;   // cyan
+var COL_TEXT = 15;  // white
+var COL_HIDDEN = 8; // dark grey
+var PAL = ['#000000','#0000aa','#00aa00','#00aaaa','#aa0000','#aa00aa','#aa5500','#aaaaaa','#555555','#5555ff','#55ff55','#55ffff','#ff5555','#ff55ff','#ffff55','#ffffff'];
+
+// Each board is a 10 by 10 list. 0 is empty water.
+// The enemy board is drawn hidden until the game is over.
+function makeBoard() {
+  var b = [];
+  for (var r = 0; r < N; r++) {
+    var row = [];
+    for (var c = 0; c < N; c++) row.push(0);
+    b.push(row);
+  }
+  return b;
+}
+var playerBoard = makeBoard();
+var enemyBoard = makeBoard();
+
+// Corner of a cell in pixels.
+function cellX(originX, col) { return originX + col * CELL; }
+function cellY(row) { return TOP_Y + row * CELL; }
+
+function drawGrid(originX, title, hidden) {
+  g.fillStyle = PAL[COL_TEXT];
+  g.font = '8px monospace';
+  g.fillText(title, originX, TOP_Y - 12);
+  // Column letters A to J across the top.
+  for (var c = 0; c < N; c++) {
+    g.fillText(String.fromCharCode(65 + c), cellX(originX, c) + 3, TOP_Y - 3);
+  }
+  // Row numbers 1 to 10 down the left. Two digits get one more pixel of room.
+  for (var r = 0; r < N; r++) {
+    var label = String(r + 1);
+    var lx = originX - (label.length > 1 ? 11 : 7);
+    g.fillText(label, lx, cellY(r) + 9);
+  }
+  // Water, or hidden water for the enemy.
+  for (var r2 = 0; r2 < N; r2++) {
+    for (var c2 = 0; c2 < N; c2++) {
+      g.fillStyle = PAL[hidden ? COL_HIDDEN : COL_WATER];
+      g.fillRect(cellX(originX, c2), cellY(r2), CELL, CELL);
+      g.strokeStyle = PAL[COL_GRID];
+      g.strokeRect(cellX(originX, c2) + 0.5, cellY(r2) + 0.5, CELL - 1, CELL - 1);
+    }
+  }
+}
+
+function draw() {
+  g.fillStyle = PAL[0];
+  g.fillRect(0, 0, cv.width, cv.height);
+  drawGrid(LEFT_X + PAD, 'YOU', false);
+  drawGrid(RIGHT_X + PAD, 'ENEMY', true);
+}
+
+draw();
+</script>
+</body>
+</html>

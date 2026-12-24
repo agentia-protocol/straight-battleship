@@ -176,25 +176,145 @@ function drawStatus(text) {
   g.fillText(text, LEFT_X + PAD, TOP_Y + N * CELL + 20);
 }
 
+// Done-when: you place five ships, then you and the computer take turns.
+var phase = 'place';          // 'place' or 'fight'
+var placeNo = 0;              // which ship you are placing now
+var placeAcross = true;       // R turns the ship
+var theirShots = makeBoard(); // the computer's shots at your grid
+var COL_SHIP = 7;             // light grey
+
+// Mark your ships and the computer's shots on your own grid.
+function drawOwn() {
+  for (var r = 0; r < N; r++) {
+    for (var c = 0; c < N; c++) {
+      var x = cellX(LEFT_X + PAD, c);
+      var y = cellY(r);
+      if (playerBoard[r][c] !== 0) {
+        g.fillStyle = PAL[COL_SHIP];
+        g.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      }
+      var s = theirShots[r][c];
+      if (s === 2) {
+        g.strokeStyle = PAL[COL_HIT];
+        g.beginPath();
+        g.moveTo(x + 2, y + 2);
+        g.lineTo(x + CELL - 2, y + CELL - 2);
+        g.moveTo(x + CELL - 2, y + 2);
+        g.lineTo(x + 2, y + CELL - 2);
+        g.stroke();
+      } else if (s === 1) {
+        g.fillStyle = PAL[COL_MISS];
+        g.fillRect(x + 5, y + 5, 2, 2);
+      }
+    }
+  }
+}
+
+// Like cellFromClick, but for any grid starting at originX.
+function gridCellAt(e, originX) {
+  var rect = cv.getBoundingClientRect();
+  var px = (e.clientX - rect.left - cv.clientLeft) * cv.width / cv.clientWidth;
+  var py = (e.clientY - rect.top - cv.clientTop) * cv.height / cv.clientHeight;
+  var c = Math.floor((px - originX) / CELL);
+  var r = Math.floor((py - TOP_Y) / CELL);
+  if (r < 0 || r >= N || c < 0 || c >= N) return null;
+  return [r, c];
+}
+
+// How many of your ships are fully hit.
+function theirSunk() {
+  var n = 0;
+  for (var s = 1; s <= SHIP_LENGTHS.length; s++) {
+    var h = 0;
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        if (playerBoard[r][c] === s && theirShots[r][c] === 2) h++;
+      }
+    }
+    if (h === SHIP_LENGTHS[s - 1]) n++;
+  }
+  return n;
+}
+
+// The computer fires at a random cell it has not fired at yet. Fair, no cheating.
+function enemyFires() {
+  var spots = [];
+  for (var r = 0; r < N; r++) {
+    for (var c = 0; c < N; c++) {
+      if (theirShots[r][c] === 0) spots.push([r, c]);
+    }
+  }
+  var pick = spots[Math.floor(Math.random() * spots.length)];
+  theirShots[pick[0]][pick[1]] = playerBoard[pick[0]][pick[1]] !== 0 ? 2 : 1;
+  return theirShots[pick[0]][pick[1]] === 2 ? 'THEY HIT.' : 'THEY MISS.';
+}
+
+// Put the next ship where you clicked. Returns the line to show.
+function placeYours(r, c) {
+  var len = SHIP_LENGTHS[placeNo];
+  if (!canPlace(playerBoard, len, r, c, placeAcross)) return 'NO ROOM THERE. TRY ANOTHER SPOT.';
+  for (var i = 0; i < len; i++) {
+    var rr = placeAcross ? r : r + i;
+    var cc = placeAcross ? c + i : c;
+    playerBoard[rr][cc] = placeNo + 1;
+  }
+  placeNo++;
+  if (placeNo === SHIP_LENGTHS.length) {
+    phase = 'fight';
+    return 'FLEET IN. YOUR TURN. FIRE AT ENEMY.';
+  }
+  return 'PLACED. SHIP ' + (placeNo + 1) + ' OF 5 IS ' + SHIP_LENGTHS[placeNo] + ' CELLS.';
+}
+
 cv.addEventListener('click', function (e) {
   if (gameOver) return;
+  var msg;
+  if (phase === 'place') {
+    var mine = gridCellAt(e, LEFT_X + PAD);
+    if (!mine) return;
+    msg = placeYours(mine[0], mine[1]);
+    draw();
+    drawOwn();
+    drawStatus(msg);
+    return;
+  }
   var cell = cellFromClick(e);
   if (!cell) return;
   if (!fireAt(cell[0], cell[1])) return;
   var wasHit = shots[cell[0]][cell[1]] === 2;
   var before = sunkCount;
   sunkCount = countSunk();
-  if (sunkCount === SHIP_LENGTHS.length) gameOver = true;
-  var msg = wasHit ? 'HIT.' : 'MISS.';
+  msg = wasHit ? 'HIT.' : 'MISS.';
   if (sunkCount > before) msg = 'HIT. YOU SANK A SHIP!';
+  if (sunkCount === SHIP_LENGTHS.length) {
+    gameOver = true;
+    msg = 'HIT. ALL SUNK. YOU WIN!';
+  } else {
+    msg += ' ' + enemyFires();
+    if (theirSunk() === SHIP_LENGTHS.length) {
+      gameOver = true;
+      msg = 'THEY SANK YOUR FLEET. YOU LOSE.';
+    }
+  }
   draw();
+  drawOwn();
   if (gameOver) revealFleet();
   drawShots();
-  if (gameOver) {
-    drawStatus('ALL SHIPS SUNK. YOU WIN! RELOAD TO PLAY AGAIN.');
-  } else {
-    drawStatus(msg + ' SUNK ' + sunkCount + ' OF ' + SHIP_LENGTHS.length + '.');
+  drawStatus(msg + (gameOver ? ' RELOAD TO PLAY AGAIN.' : ''));
+});
+
+// R turns the ship while placing.
+window.addEventListener('keydown', function (e) {
+  if (phase !== 'place') return;
+  if (e.key === 'r' || e.key === 'R') {
+    placeAcross = !placeAcross;
+    drawStatus(placeAcross ? 'NOW ACROSS.' : 'NOW DOWN.');
   }
+});
+
+// Show the first hint once the page is up.
+window.addEventListener('load', function () {
+  drawStatus('PLACE SHIP 1 (5 CELLS). CLICK YOUR GRID. R TURNS IT.');
 });
 
 // Corner of a cell in pixels.

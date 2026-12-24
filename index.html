@@ -85,6 +85,61 @@ function randomFleet() {
 
 var enemyBoard = randomFleet();
 
+// Part 3: shots at the enemy. 0 is not fired yet, 1 is a miss, 2 is a hit.
+var shots = makeBoard();
+var COL_MISS = 15; // white
+var COL_HIT = 12;  // light red
+
+// Mark every shot on the enemy grid. Hit is a red cross, miss is a white dot.
+function drawShots() {
+  for (var r = 0; r < N; r++) {
+    for (var c = 0; c < N; c++) {
+      var s = shots[r][c];
+      if (s === 0) continue;
+      var x = cellX(RIGHT_X + PAD, c);
+      var y = cellY(r);
+      if (s === 2) {
+        g.strokeStyle = PAL[COL_HIT];
+        g.beginPath();
+        g.moveTo(x + 2, y + 2);
+        g.lineTo(x + CELL - 2, y + CELL - 2);
+        g.moveTo(x + CELL - 2, y + 2);
+        g.lineTo(x + 2, y + CELL - 2);
+        g.stroke();
+      } else {
+        g.fillStyle = PAL[COL_MISS];
+        g.fillRect(x + 5, y + 5, 2, 2);
+      }
+    }
+  }
+}
+
+// Turn a click into a row and column on the enemy grid, or null if it is off it.
+function cellFromClick(e) {
+  var rect = cv.getBoundingClientRect();
+  var px = (e.clientX - rect.left - cv.clientLeft) * cv.width / cv.clientWidth;
+  var py = (e.clientY - rect.top - cv.clientTop) * cv.height / cv.clientHeight;
+  var c = Math.floor((px - (RIGHT_X + PAD)) / CELL);
+  var r = Math.floor((py - TOP_Y) / CELL);
+  if (r < 0 || r >= N || c < 0 || c >= N) return null;
+  return [r, c];
+}
+
+// Fire at one cell. A cell can only be fired at once.
+function fireAt(r, c) {
+  if (shots[r][c] !== 0) return false;
+  shots[r][c] = enemyBoard[r][c] !== 0 ? 2 : 1;
+  return true;
+}
+
+cv.addEventListener('click', function (e) {
+  var cell = cellFromClick(e);
+  if (!cell) return;
+  if (!fireAt(cell[0], cell[1])) return;
+  draw();
+  drawShots();
+});
+
 // Corner of a cell in pixels.
 function cellX(originX, col) { return originX + col * CELL; }
 function cellY(row) { return TOP_Y + row * CELL; }

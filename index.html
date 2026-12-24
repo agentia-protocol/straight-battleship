@@ -38,7 +38,52 @@ function makeBoard() {
   return b;
 }
 var playerBoard = makeBoard();
-var enemyBoard = makeBoard();
+// Part 2: the computer's fleet. Five ships, placed once, never moved.
+var SHIP_LENGTHS = [5, 4, 3, 3, 2];
+
+// Can a ship of this length start at r,c and run across or down?
+function canPlace(board, len, r, c, across) {
+  for (var i = 0; i < len; i++) {
+    var rr = across ? r : r + i;
+    var cc = across ? c + i : c;
+    if (rr >= N || cc >= N) return false;
+    if (board[rr][cc] !== 0) return false;
+  }
+  return true;
+}
+
+// Put one ship on the board. Every legal spot has the same chance.
+function placeOne(board, len, shipNo) {
+  var spots = [];
+  for (var r = 0; r < N; r++) {
+    for (var c = 0; c < N; c++) {
+      if (canPlace(board, len, r, c, true)) spots.push([r, c, true]);
+      if (canPlace(board, len, r, c, false)) spots.push([r, c, false]);
+    }
+  }
+  if (spots.length === 0) return false;
+  var pick = spots[Math.floor(Math.random() * spots.length)];
+  for (var i = 0; i < len; i++) {
+    var rr = pick[2] ? pick[0] : pick[0] + i;
+    var cc = pick[2] ? pick[1] + i : pick[1];
+    board[rr][cc] = shipNo;
+  }
+  return true;
+}
+
+// Whole fleet. If a ship has nowhere to go, start again.
+function randomFleet() {
+  while (true) {
+    var b = makeBoard();
+    var ok = true;
+    for (var s = 0; s < SHIP_LENGTHS.length && ok; s++) {
+      ok = placeOne(b, SHIP_LENGTHS[s], s + 1);
+    }
+    if (ok) return b;
+  }
+}
+
+var enemyBoard = randomFleet();
 
 // Corner of a cell in pixels.
 function cellX(originX, col) { return originX + col * CELL; }

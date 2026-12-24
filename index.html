@@ -132,12 +132,69 @@ function fireAt(r, c) {
   return true;
 }
 
+// Part 4: sunk check and win message.
+var gameOver = false;
+var sunkCount = 0;
+
+// How many cells of ship number s have been hit so far.
+function hitsOn(s) {
+  var n = 0;
+  for (var r = 0; r < N; r++) {
+    for (var c = 0; c < N; c++) {
+      if (enemyBoard[r][c] === s && shots[r][c] === 2) n++;
+    }
+  }
+  return n;
+}
+
+// A ship is sunk when every one of its cells is hit.
+function countSunk() {
+  var n = 0;
+  for (var s = 1; s <= SHIP_LENGTHS.length; s++) {
+    if (hitsOn(s) === SHIP_LENGTHS[s - 1]) n++;
+  }
+  return n;
+}
+
+// Once the game is won, show where the enemy ships were.
+function revealFleet() {
+  for (var r = 0; r < N; r++) {
+    for (var c = 0; c < N; c++) {
+      if (enemyBoard[r][c] === 0) continue;
+      g.fillStyle = PAL[COL_MISS];
+      g.fillRect(cellX(RIGHT_X + PAD, c) + 2, cellY(r) + 2, CELL - 4, CELL - 4);
+    }
+  }
+}
+
+// The line under the grids.
+function drawStatus(text) {
+  g.fillStyle = PAL[0];
+  g.fillRect(0, TOP_Y + N * CELL + 8, cv.width, 30);
+  g.fillStyle = PAL[COL_TEXT];
+  g.font = '8px monospace';
+  g.fillText(text, LEFT_X + PAD, TOP_Y + N * CELL + 20);
+}
+
 cv.addEventListener('click', function (e) {
+  if (gameOver) return;
   var cell = cellFromClick(e);
   if (!cell) return;
   if (!fireAt(cell[0], cell[1])) return;
+  var wasHit = shots[cell[0]][cell[1]] === 2;
+  var before = sunkCount;
+  sunkCount = countSunk();
+  if (sunkCount === SHIP_LENGTHS.length) gameOver = true;
+  var msg = wasHit ? 'HIT.' : 'MISS.';
+  if (sunkCount > before) msg = 'HIT. YOU SANK A SHIP!';
   draw();
+  if (gameOver) revealFleet();
   drawShots();
+  if (gameOver) {
+    drawStatus('ALL SHIPS SUNK. YOU WIN! RELOAD TO PLAY AGAIN.');
+  } else {
+    drawStatus(msg + ' SUNK ' + sunkCount + ' OF ' + SHIP_LENGTHS.length + '.');
+  }
 });
 
 // Corner of a cell in pixels.

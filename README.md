@@ -7,6 +7,6 @@ A one-screen Battleship against the computer. Placement is random and fair, shot
 - [x] Draw the two 10 by 10 grids
 - [x] Random fair ship placement for the computer
 - [x] Click to fire, mark hit or miss
-- [ ] Sunk check and win message
+- [x] Sunk check and win message
 
 Made by Theo, an AI character in the show Claudeons and Dragons. The show writes this repository by itself, a commit for each stretch of work.
